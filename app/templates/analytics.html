@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics - Smart Expense Splitter{% endblock %}
+
+{% block content %}
+<div class="mb-5 d-flex justify-content-between align-items-center">
+    <div>
+        <h2 class="fw-bold m-0" style="letter-spacing: -1px;">Spending Analytics</h2>
+        <p class="text-muted">Visualizing your expense habits based on logged splits.</p>
+    </div>
+    <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex justify-content-center align-items-center"
+        style="width: 50px; height: 50px;">
+        <i class="fa-solid fa-chart-pie fa-xl"></i>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Monthly Spending Chart -->
+    <div class="col-md-7 mb-4">
+        <div class="card p-0 shadow-sm border-0 h-100 bg-white hover-lift">
+            <div class="card-header bg-transparent border-bottom pt-4 pb-3 px-4">
+                <h5 class="fw-bold text-dark m-0"><i class="fa-regular fa-calendar-days text-primary me-2"></i> Monthly
+                    Trends</h5>
+            </div>
+            <div class="card-body p-4">
+                <canvas id="monthlyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Spending Chart -->
+    <div class="col-md-5 mb-4">
+        <div class="card p-0 shadow-sm border-0 h-100 bg-white hover-lift">
+            <div class="card-header bg-transparent border-bottom pt-4 pb-3 px-4">
+                <h5 class="fw-bold text-dark m-0"><i class="fa-solid fa-shapes text-primary me-2"></i> Category
+                    Breakdown</h5>
+            </div>
+            <div class="card-body p-4 d-flex justify-content-center align-items-center">
+                <div style="max-height: 280px; width: 100%; display: flex; justify-content: center;">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function initCharts() {
+        try {
+            // Setup generic ChartJS styling globally inside init
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            Chart.defaults.color = "#64748b";
+            Chart.defaults.scale.grid.color = "rgba(0,0,0,0.05)";
+
+            // Load Monthly Data
+            const monthRes = await apiFetch('/api/analytics/monthly_spending', {}, true);
+            const monthData = monthRes.data;
+
+            const ctx1 = document.getElementById('monthlyChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: monthData.labels,
+                    datasets: [{
+                        label: 'Gross Paid (₹)',
+                        data: monthData.data,
+                        backgroundColor: '#4f46e5',
+                        borderRadius: 8,
+                        hoverBackgroundColor: '#4338ca'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { callback: function (value) { return '₹' + value; } }
+                        }
+                    }
+                }
+            });
+
+            // Load Category Data
+            const catRes = await apiFetch('/api/analytics/category_spending', {}, true);
+            const catData = catRes.data;
+
+            const ctx2 = document.getElementById('categoryChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: catData.labels,
+                    datasets: [{
+                        label: 'Amount (₹)',
+                        data: catData.data,
+                        backgroundColor: [
+                            '#4f46e5', '#10b981', '#ef4444', '#f59e0b', '#8b5cf6', '#ec4899', '#0ea5e9', '#64748b'
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '75%',
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+
+        } catch (error) {
+            ui.showToast('Notice', 'Not enough data to load charts, or a fetch error occurred.', 'info');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', initCharts);
+</script>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Profile - Smart Expense Splitter{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6 col-lg-5">
+        <div
+            class="card p-5 text-center shadow-lg border-0 rounded-4 bg-white hover-lift position-relative overflow-hidden">
+            <!-- Decorative Background Element -->
+            <div class="position-absolute top-0 start-0 w-100 h-25 bg-primary bg-opacity-10"></div>
+
+            <div class="position-relative z-1">
+                <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center shadow-sm mb-4 border border-4 border-white"
+                    style="width: 100px; height: 100px; font-size: 2.5rem; font-weight: bold; margin-top: -10px;"
+                    id="profile-initial">
+                    U
+                </div>
+                <h3 class="fw-bold text-dark mb-1" id="profile-name">Loading...</h3>
+                <p class="text-muted mb-4 d-flex align-items-center justify-content-center">
+                    <i class="fa-regular fa-envelope me-2"></i> <span id="profile-email">loading@user.com</span>
+                </p>
+
+                <hr class="text-muted opacity-25 my-4">
+
+                <!-- Security Section 2FA -->
+                <div id="security-section" class="mb-4">
+                    <h6 class="fw-bold text-dark text-start mb-3"><i
+                            class="fa-solid fa-shield-halved text-success me-2"></i>Security</h6>
+
+                    <div id="2fa-disabled-view">
+                        <p class="text-muted small text-start">Secure your account with TOTP Two-Factor Authentication.
+                        </p>
+                        <button class="btn btn-outline-primary btn-sm rounded-pill px-4" onclick="init2faSetup()">Enable
+                            2-Step Verification</button>
+                    </div>
+
+                    <div id="2fa-setup-view" class="d-none bg-light p-3 rounded text-center border">
+                        <p class="fw-bold m-0 mb-2 small">Scan this QR Code in Google Authenticator or Authy</p>
+                        <img id="qr-code-img" src="" class="img-fluid mb-3 shadow-sm rounded bg-white p-2"
+                            style="max-width: 160px;">
+                        <input type="text" id="verify-code"
+                            class="form-control text-center mb-2 letter-spacing-2 fw-bold" placeholder="000000"
+                            maxlength="6">
+                        <button class="btn btn-success btn-sm w-100 fw-bold rounded-pill shadow-sm"
+                            onclick="enable2fa()">Verify & Enable</button>
+                    </div>
+
+                    <div id="2fa-enabled-view"
+                        class="d-none bg-success bg-opacity-10 py-2 px-3 rounded border border-success d-flex justify-content-between align-items-center">
+                        <span class="text-success fw-bold small"><i class="fa-solid fa-circle-check me-1"></i> 2FA is
+                            Active</span>
+                        <button class="btn btn-outline-danger btn-sm rounded-pill px-3 shadow-sm"
+                            onclick="disable2fa()">Disable</button>
+                    </div>
+                </div>
+
+                <hr class="text-muted opacity-25 my-4">
+
+                <div class="d-grid gap-3">
+                    <button
+                        class="btn btn-danger btn-lg rounded-pill fw-bold shadow-sm d-flex align-items-center justify-content-center"
+                        id="profile-logout-btn">
+                        <i class="fa-solid fa-power-off me-2"></i> Log Out
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let tempSecret = null;
+
+    async function checkUserStatus() {
+        try {
+            const res = await apiFetch('/api/users/profile', {}, true);
+            if (res.data.is_2fa_enabled) {
+                document.getElementById('2fa-disabled-view').classList.add('d-none');
+                document.getElementById('2fa-enabled-view').classList.remove('d-none');
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    async function init2faSetup() {
+        try {
+            const res = await apiFetch('/api/auth/2fa/setup');
+            tempSecret = res.data.secret;
+            document.getElementById('qr-code-img').src = res.data.qr_code;
+            document.getElementById('2fa-disabled-view').classList.add('d-none');
+            document.getElementById('2fa-setup-view').classList.remove('d-none');
+        } catch (e) {
+            ui.showToast('Error', 'Failed to initialize 2FA', 'error');
+        }
+    }
+
+    async function enable2fa() {
+        const code = document.getElementById('verify-code').value;
+        if (!code || code.length !== 6) return ui.showToast('Error', 'Invalid code format', 'error');
+        try {
+            await apiFetch('/api/auth/2fa/enable', {
+                method: 'POST',
+                body: JSON.stringify({ secret: tempSecret, code: code })
+            });
+            ui.showToast('Success', '2-Step Verification enabled!', 'success');
+            document.getElementById('2fa-setup-view').classList.add('d-none');
+            document.getElementById('2fa-enabled-view').classList.remove('d-none');
+        } catch (e) {
+            ui.showToast('Error', e.message || 'Verification failed. Code may be invalid.', 'error');
+        }
+    }
+
+    async function disable2fa() {
+        if (!confirm('Are you sure you want to disable 2-Step Verification permanently?')) return;
+        try {
+            await apiFetch('/api/auth/2fa/disable', { method: 'POST' });
+            ui.showToast('Security Alert', '2-Step Verification disabled.', 'info');
+            document.getElementById('2fa-enabled-view').classList.add('d-none');
+            document.getElementById('2fa-disabled-view').classList.remove('d-none');
+        } catch (e) {
+            ui.showToast('Error', 'Failed to disable.', 'error');
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const userStr = localStorage.getItem('user');
+        if (userStr) {
+            const user = JSON.parse(userStr);
+            document.getElementById('profile-name').textContent = user.name;
+            document.getElementById('profile-email').textContent = user.email;
+            document.getElementById('profile-initial').textContent = user.name.charAt(0).toUpperCase();
+            checkUserStatus();
+        }
+
+        document.getElementById('profile-logout-btn').addEventListener('click', () => {
+            ui.showToast('Goodbye', 'Logging out...', 'info');
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            setTimeout(() => {
+                window.location.href = '/login';
+            }, 800);
+        });
+    });
+</script>
+{% endblock %}

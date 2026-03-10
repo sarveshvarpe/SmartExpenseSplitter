@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+
+{% block title %}Group Details - Smart Expense Splitter{% endblock %}
+
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1">
+                <li class="breadcrumb-item"><a href="/groups" class="text-decoration-none text-muted">Groups</a></li>
+                <li class="breadcrumb-item active fw-bold" aria-current="page" id="breadcrumb-name">Loading...</li>
+            </ol>
+        </nav>
+        <h2 class="fw-bold text-dark m-0 d-flex align-items-center">
+            <i class="fa-solid fa-people-group me-3 text-primary"></i> <span id="group-title">Loading...</span>
+        </h2>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary rounded-pill px-4 shadow-sm" data-bs-toggle="modal"
+            data-bs-target="#addExpenseModal"><i class="fa-solid fa-plus me-1"></i> Add Expense</button>
+        <button class="btn btn-outline-secondary rounded-pill px-4 shadow-sm" data-bs-toggle="modal"
+            data-bs-target="#addMemberModal"><i class="fa-solid fa-user-plus me-1"></i> Add Member</button>
+    </div>
+</div>
+
+<!-- Tabs -->
+<ul class="nav nav-tabs border-bottom-0 mb-4" id="groupTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active bg-white border-bottom-0 fw-bold rounded-top text-primary px-4 py-3"
+            id="expenses-tab" data-bs-toggle="tab" data-bs-target="#expenses" type="button" role="tab"
+            aria-controls="expenses" aria-selected="true"><i class="fa-solid fa-receipt me-2"></i>Expenses</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link bg-transparent border-0 text-muted fw-bold px-4 py-3" id="balances-tab"
+            data-bs-toggle="tab" data-bs-target="#balances" type="button" role="tab" aria-controls="balances"
+            aria-selected="false"><i class="fa-solid fa-scale-unbalanced me-2"></i>Balances & Members</button>
+    </li>
+</ul>
+
+<div class="tab-content" id="groupTabsContent">
+    <!-- Expenses Tab -->
+    <div class="tab-pane fade show active" id="expenses" role="tabpanel" aria-labelledby="expenses-tab">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <ul class="list-group list-group-flush" id="expense-list">
+                    <li class="list-group-item text-center text-muted p-5">
+                        <i class="fa-solid fa-receipt fa-3x mb-3 text-light"></i>
+                        <p class="mb-0">Loading expenses...</p>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Balances & Members Tab -->
+    <div class="tab-pane fade" id="balances" role="tabpanel" aria-labelledby="balances-tab">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div
+                        class="card-header bg-white border-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold m-0"><i class="fa-solid fa-users text-primary me-2"></i>Members</h5>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-group list-group-flush" id="member-list">
+                            <li class="list-group-item">Loading...</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div
+                        class="card-header bg-white border-0 pt-4 pb-0 d-flex justify-content-between align-items-center">
+                        <h5 class="fw-bold m-0"><i class="fa-solid fa-money-bill-transfer text-success me-2"></i>Group
+                            Ledger</h5>
+                        <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="optimizeBalances()"><i
+                                class="fa-solid fa-wand-magic-sparkles me-1"></i>Optimize</button>
+                    </div>
+                    <div class="card-body">
+                        <ul class="list-group list-group-flush" id="balance-list">
+                            <li class="list-group-item">No balances to settle.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Expense Modal -->
+<div class="modal fade" id="addExpenseModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header bg-light border-0">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-cart-plus text-primary me-2"></i>Add Expense</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-white">
+
+                <!-- OCR Quick Upload -->
+                <div class="input-group mb-4 p-3 bg-light rounded-3 border">
+                    <span class="input-group-text bg-transparent border-0 text-muted"><i
+                            class="fa-solid fa-camera"></i></span>
+                    <input type="file" class="form-control bg-white" id="receipt-upload" accept="image/*"
+                        aria-label="Upload Receipt">
+                    <button class="btn btn-dark" type="button" id="scan-receipt-btn"><i
+                            class="fa-solid fa-microchip me-2"></i>Scan Smart Receipt</button>
+                </div>
+
+                <form id="add-expense-form">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-8">
+                            <label class="form-label text-muted small fw-bold text-uppercase">Description</label>
+                            <input type="text" class="form-control form-control-lg" id="exp-desc" required
+                                placeholder="Dinner at Taj">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label text-muted small fw-bold text-uppercase">Amount (₹)</label>
+                            <input type="number" class="form-control form-control-lg" id="exp-amount" required min="1">
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label text-muted small fw-bold text-uppercase">Split Type</label>
+                        <select class="form-select" id="exp-split-type" onchange="toggleSplitDetails()">
+                            <option value="EQUAL">Equally</option>
+                            <option value="EXACT">Exact Amounts</option>
+                            <option value="PERCENTAGE">Percentages</option>
+                            <option value="SHARES">Shares</option>
+                        </select>
+                    </div>
+
+                    <div id="split-details" class="d-none border rounded p-3 bg-light mb-4">
+                        <!-- Dynamic split inputs generated here via JS -->
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-lg w-100 rounded-pill shadow-sm">Save
+                        Expense</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Member Modal -->
+<div class="modal fade" id="addMemberModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header bg-light border-0">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-user-plus text-primary me-2"></i>Add Member</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-white">
+                <div class="input-group mb-3">
+                    <input type="email" class="form-control form-control-lg bg-light" id="member-email"
+                        placeholder="friend@example.com">
+                    <button class="btn btn-primary px-4" type="button" onclick="addMember()"><i
+                            class="fa-solid fa-plus"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const groupId = window.location.pathname.split('/').pop();
+    let groupMembers = [];
+
+    // Tab Nav Logic
+    document.querySelectorAll('#groupTabs button').forEach(button => {
+        button.addEventListener('click', function () {
+            // Update Tab Nav Styling
+            document.querySelectorAll('#groupTabs button').forEach(btn => {
+                btn.classList.remove('active', 'bg-white', 'text-primary');
+                btn.classList.add('bg-transparent', 'text-muted');
+                btn.ariaSelected = "false";
+            });
+            this.classList.remove('bg-transparent', 'text-muted');
+            this.classList.add('active', 'bg-white', 'text-primary');
+            this.ariaSelected = "true";
+
+            // Update Content
+            document.querySelectorAll('.tab-pane').forEach(pane => {
+                pane.classList.remove('show', 'active');
+            });
+            document.querySelector(this.dataset.bsTarget).classList.add('show', 'active');
+        });
+    });
+
+    async function loadData() {
+        try {
+            // Load Group Details
+            const grpRes = await apiFetch(`/api/groups/${groupId}`);
+            const g = grpRes.data;
+            document.getElementById('group-title').textContent = g.name;
+            document.getElementById('breadcrumb-name').textContent = g.name;
+
+            groupMembers = g.members;
+            document.getElementById('member-list').innerHTML = g.members.map(m => `
+                <li class="list-group-item d-flex align-items-center py-3 border-0 border-bottom">
+                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 40px; height: 40px;">
+                        <span class="fw-bold">${m.name.charAt(0).toUpperCase()}</span>
+                    </div>
+                    <div>
+                        <span class="fw-bold d-block">${m.name}</span>
+                        <small class="text-muted">${m.email}</small>
+                    </div>
+                </li>
+            `).join('');
+
+            // Load Expenses
+            const expRes = await apiFetch(`/api/groups/${groupId}/expenses`);
+            const expList = document.getElementById('expense-list');
+            if (expRes.data.length === 0) {
+                expList.innerHTML = `<li class="list-group-item text-center text-muted p-5 border-0"><i class="fa-solid fa-receipt fa-3x mb-3 text-light"></i><p>No expenses logged.</p></li>`;
+            } else {
+                expList.innerHTML = expRes.data.map(exp => `
+                    <li class="list-group-item py-4 border-0 border-bottom hover-lift bg-white">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-light rounded p-3 me-3 text-muted">
+                                    <i class="fa-solid fa-file-invoice-dollar fa-lg"></i>
+                                </div>
+                                <div>
+                                    <strong class="d-block text-dark fs-5">${exp.description}</strong>
+                                    <small class="text-muted"><i class="fa-solid fa-user me-1"></i> Paid by ${exp.paid_by_name} • ${new Date(exp.date).toLocaleDateString()}</small>
+                                </div>
+                            </div>
+                            <span class="fw-bold fs-5 text-danger">₹${exp.amount}</span>
+                        </div>
+                    </li>
+                `).join('');
+            }
+
+            // Load Balances
+            const balRes = await apiFetch(`/api/expenses/balances/${groupId}`);
+            const balList = document.getElementById('balance-list');
+            if (balRes.data.length === 0) {
+                balList.innerHTML = `<li class="list-group-item text-center text-muted p-4 border-0"><i class="fa-solid fa-check-double fa-2x mb-2 text-success opacity-50"></i><p class="mb-0">All settled up!</p></li>`;
+            } else {
+                balList.innerHTML = balRes.data.map(b => `
+                    <li class="list-group-item py-3 px-0 border-0 border-bottom">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-medium text-dark">${b.from_user_name} <i class="fa-solid fa-arrow-right text-muted mx-2"></i> ${b.to_user_name}</span>
+                            <span class="badge bg-danger rounded-pill px-3 py-2 fs-6">₹${b.amount}</span>
+                        </div>
+                    </li>
+                `).join('');
+            }
+
+        } catch (error) {
+            ui.showToast('Error', 'Failed to load group details.', 'error');
+        }
+    }
+
+    async function addMember() {
+        const email = document.getElementById('member-email').value;
+        if (!email) return;
+        try {
+            await apiFetch(`/api/groups/${groupId}/members`, {
+                method: 'POST',
+                body: JSON.stringify({ email })
+            });
+            ui.showToast('Success', 'Member added!', 'success');
+            document.getElementById('member-email').value = '';
+            bootstrap.Modal.getInstance(document.getElementById('addMemberModal')).hide();
+            loadData();
+        } catch (e) {
+            ui.showToast('Error', e.message, 'error');
+        }
+    }
+
+    async function optimizeBalances() {
+        try {
+            await apiFetch(`/api/expenses/balances/${groupId}/optimize`, { method: 'POST' });
+            ui.showToast('Optimized', 'Balances simplified successfully!', 'success');
+            loadData();
+        } catch (error) {
+            ui.showToast('Error', 'Optimization failed.', 'error');
+        }
+    }
+
+    // Dynamic Split Inputs Logic
+    function toggleSplitDetails() {
+        const type = document.getElementById('exp-split-type').value;
+        const div = document.getElementById('split-details');
+        if (type === 'EQUAL') {
+            div.classList.add('d-none');
+            return;
+        }
+        div.classList.remove('d-none');
+
+        div.innerHTML = groupMembers.map(m => `
+            <div class="row g-2 mb-2 align-items-center">
+                <div class="col-6"><span class="fw-medium text-dark"><i class="fa-solid fa-user-circle text-muted me-2"></i>${m.name}</span></div>
+                <div class="col-6">
+                    <input type="number" class="form-control split-val-input" data-uid="${m.id}" 
+                           placeholder="${type === 'EXACT' ? 'Amount (₹)' : type === 'PERCENTAGE' ? '%' : 'Shares'}" required min="0" step="any">
+                </div>
+            </div>
+        `).join('');
+    }
+
+    document.getElementById('add-expense-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+            group_id: parseInt(groupId),
+            description: document.getElementById('exp-desc').value,
+            amount: parseFloat(document.getElementById('exp-amount').value),
+            split_type: document.getElementById('exp-split-type').value,
+            split_details: []
+        };
+
+        if (payload.split_type !== 'EQUAL') {
+            document.querySelectorAll('.split-val-input').forEach(inp => {
+                let v = parseFloat(inp.value);
+                if (v > 0) payload.split_details.push({ user_id: inp.dataset.uid, value: v });
+            });
+        }
+
+        try {
+            await apiFetch('/api/expenses/', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+            ui.showToast('Success', 'Expense Added', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('addExpenseModal')).hide();
+            e.target.reset();
+            toggleSplitDetails();
+            loadData();
+        } catch (error) {
+            ui.showToast('Error', error.message, 'error');
+        }
+    });
+
+    // Receipt Scanning Logic
+    document.getElementById('scan-receipt-btn').addEventListener('click', async () => {
+        const fileInput = document.getElementById('receipt-upload');
+        if (!fileInput.files.length) return ui.showToast('Notice', 'Please select an image file first.', 'info');
+
+        ui.showLoader(); // Must override default stringify payload logic via manual fetch headers for FormData
+
+        const formData = new FormData();
+        formData.append('receipt', fileInput.files[0]);
+
+        try {
+            const token = localStorage.getItem('token');
+            const response = await fetch('/api/expenses/receipts/scan', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` }, // NO Content-Type mapping for FormData
+                body: formData
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message);
+
+            ui.showToast('Scanned', 'OCR Scan Complete', 'success');
+            if (data.data.amount) document.getElementById('exp-amount').value = data.data.amount;
+            if (data.data.vendor_name) document.getElementById('exp-desc').value = data.data.vendor_name;
+
+        } catch (error) {
+            ui.showToast('OCR Error', error.message, 'error');
+        } finally {
+            ui.hideLoader();
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadData);
+</script>
+{% endblock %}

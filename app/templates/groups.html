@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Groups - Smart Expense Splitter{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-5">
+    <div>
+        <h2 class="fw-bold m-0" style="letter-spacing: -0.5px;">My Groups</h2>
+        <p class="text-muted">Manage your shared expenses and trips</p>
+    </div>
+    <button class="btn btn-primary rounded-pill px-4 py-2 shadow-sm" data-bs-toggle="modal"
+        data-bs-target="#createGroupModal">
+        <i class="fa-solid fa-plus me-2"></i> Create Group
+    </button>
+</div>
+
+<div class="row g-4" id="groups-container">
+    <div class="col-12 text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+    </div>
+</div>
+
+<!-- Create Group Modal -->
+<div class="modal fade" id="createGroupModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header bg-light border-0 pb-3">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-users text-primary me-2"></i> Create a Group</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 bg-white">
+                <form id="create-group-form">
+                    <div class="mb-4">
+                        <label class="form-label text-muted fw-bold small text-uppercase">Group Name</label>
+                        <input type="text" class="form-control form-control-lg bg-light" id="group-name" required
+                            placeholder="e.g. Goa Trip 2024">
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label text-muted fw-bold small text-uppercase">Description</label>
+                        <textarea class="form-control bg-light" id="group-desc" rows="3"
+                            placeholder="Weekend getaway to Goa..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg w-100 rounded-pill fw-bold shadow-sm">Create
+                        Group</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function loadGroups() {
+        try {
+            const res = await apiFetch('/api/groups/', {}, true);
+            const container = document.getElementById('groups-container');
+            if (res.data.length === 0) {
+                container.innerHTML = `
+                <div class="col-12">
+                    <div class="card border-0 bg-white shadow-sm text-center py-5 rounded-4">
+                        <div class="card-body">
+                            <i class="fa-solid fa-layer-group fa-4x text-muted opacity-50 mb-4"></i>
+                            <h3 class="fw-bold">No Groups Yet</h3>
+                            <p class="text-muted mb-4">You haven't created or joined any groups.</p>
+                            <button class="btn btn-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#createGroupModal">
+                                Create Your First Group
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+                return;
+            }
+            container.innerHTML = res.data.map(g => `
+                <div class="col-md-6 col-lg-4">
+                    <a href="/groups/${g.id}" class="text-decoration-none">
+                        <div class="card h-100 p-4 border-0 shadow-sm hover-lift bg-white position-relative overflow-hidden">
+                            <div class="position-absolute top-0 end-0 p-3 opacity-10">
+                                <i class="fa-solid fa-mountain-sun fa-5x"></i>
+                            </div>
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex justify-content-center align-items-center me-3" style="width: 48px; height: 48px;">
+                                    <i class="fa-solid fa-users fa-lg"></i>
+                                </div>
+                                <h4 class="fw-bold text-dark m-0 d-inline-block text-truncate" style="max-width: 70%;">${g.name}</h4>
+                            </div>
+                            <p class="text-muted mb-0 position-relative z-1" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                ${g.description || 'No description provided.'}
+                            </p>
+                        </div>
+                    </a>
+                </div>
+            `).join('');
+        } catch (error) {
+            ui.showToast('Error', 'Could not load groups.', 'error');
+        }
+    }
+
+    document.getElementById('create-group-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('group-name').value;
+        const description = document.getElementById('group-desc').value;
+
+        try {
+            await apiFetch('/api/groups/', {
+                method: 'POST',
+                body: JSON.stringify({ name, description })
+            });
+            // Close modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('createGroupModal'));
+            modal.hide();
+            // Reset form
+            e.target.reset();
+            ui.showToast('Success', 'Group created successfully!', 'success');
+            // Reload
+            loadGroups();
+        } catch (error) {
+            ui.showToast('Failed', error.message || 'Failed to create group', 'error');
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', loadGroups);
+</script>
+{% endblock %}

@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Smart Expense Splitter{% endblock %}
+
+{% block content %}
+<div class="dashboard-header d-flex justify-content-between align-items-center mb-5">
+    <div>
+        <h1 class="fw-bold text-dark" id="welcome-msg" style="letter-spacing: -1px;">Dashboard</h1>
+        <p class="text-muted mb-0 fs-5">Here's a breakdown of your current standing.</p>
+    </div>
+    <a href="/groups" class="btn btn-primary btn-lg shadow-sm px-4 rounded-pill">
+        <i class="fa-solid fa-plus me-2"></i> New Split
+    </a>
+</div>
+
+<!-- Key Metrics Row -->
+<div class="row g-4 mb-5">
+    <div class="col-md-4">
+        <div class="card p-4 border-0 hover-lift bg-white shadow-sm overflow-hidden position-relative h-100">
+            <div class="position-absolute top-0 end-0 p-3 opacity-25">
+                <i class="fa-solid fa-money-bill-wave fa-4x text-danger"></i>
+            </div>
+            <p class="text-muted fw-bold text-uppercase small mb-1">Total You Owe</p>
+            <h2 class="fw-bold text-danger mb-0" id="metric-owe">₹0</h2>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-4 border-0 hover-lift bg-white shadow-sm overflow-hidden position-relative h-100">
+            <div class="position-absolute top-0 end-0 p-3 opacity-25">
+                <i class="fa-solid fa-hand-holding-dollar fa-4x text-success"></i>
+            </div>
+            <p class="text-muted fw-bold text-uppercase small mb-1">Total You Are Owed</p>
+            <h2 class="fw-bold text-success mb-0" id="metric-owed">₹0</h2>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-4 border-0 hover-lift bg-primary text-white shadow-sm overflow-hidden position-relative h-100"
+            style="background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);">
+            <div class="position-absolute top-0 end-0 p-3 opacity-25">
+                <i class="fa-solid fa-users-rectangle fa-4x text-white"></i>
+            </div>
+            <p class="text-white-50 fw-bold text-uppercase small mb-1">Active Groups</p>
+            <h2 class="fw-bold text-white mb-0" id="metric-groups">0</h2>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Balances Summary -->
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100 p-0">
+            <div
+                class="card-header bg-transparent border-bottom-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-arrow-trend-down text-danger me-2"></i>You Owe</h5>
+                <a href="/balances" class="text-decoration-none small fw-bold">View all</a>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <div id="you-owe-list" class="d-flex flex-column gap-3">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100 p-0">
+            <div
+                class="card-header bg-transparent border-bottom-0 pt-4 pb-2 px-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-arrow-trend-up text-success me-2"></i>You are Owed</h5>
+                <a href="/balances" class="text-decoration-none small fw-bold">View all</a>
+            </div>
+            <div class="card-body px-4 pb-4">
+                <div id="you-owed-list" class="d-flex flex-column gap-3">Loading...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5">
+    <!-- Recent Groups -->
+    <div class="col-12">
+        <h4 class="fw-bold mb-4">Recent Groups</h4>
+        <div class="row g-4" id="groups-list">
+            Loading...
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        if (currentUser) {
+            document.getElementById('welcome-msg').innerHTML = `Hello, <span class="text-primary">${currentUser.name}</span> 👋`;
+        }
+
+        try {
+            // Fetch Balances
+            const balRes = await apiFetch('/api/expenses/balances/me', {}, true); // silent load
+            const owes = balRes.data.owes || [];
+            const isOwed = balRes.data.is_owed || [];
+
+            let totalOwe = 0;
+            let totalOwed = 0;
+
+            const owesList = document.getElementById('you-owe-list');
+            if (owes.length === 0) {
+                owesList.innerHTML = `
+                    <div class="text-center text-muted p-4 bg-light rounded-3 border">
+                        <i class="fa-regular fa-face-smile-beam fs-1 mb-2"></i>
+                        <p class="mb-0 fw-medium">You owe nothing! 🎉</p>
+                    </div>`;
+            } else {
+                owesList.innerHTML = owes.slice(0, 4).map(b => {
+                    totalOwe += b.amount;
+                    return `
+                    <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded-3 border-start border-4 border-danger hover-lift">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-white rounded-circle d-flex justify-content-center align-items-center me-3 shadow-sm" style="width: 40px; height: 40px;">
+                                <span class="fw-bold text-dark">${b.to_user_name.charAt(0).toUpperCase()}</span>
+                            </div>
+                            <span class="fw-bold text-dark">${b.to_user_name}</span>
+                        </div>
+                        <span class="fw-bold text-danger">${formatCurrency(b.amount)}</span>
+                    </div>`;
+                }).join('');
+                if (owes.length > 4) owesList.innerHTML += `<div class="text-center mt-2"><a href="/balances" class="text-muted small">And ${owes.length - 4} more...</a></div>`;
+                // Calculate missing from sliced items
+                owes.slice(4).forEach(b => totalOwe += b.amount);
+            }
+
+            const isOwedList = document.getElementById('you-owed-list');
+            if (isOwed.length === 0) {
+                isOwedList.innerHTML = `
+                    <div class="text-center text-muted p-4 bg-light rounded-3 border">
+                        <i class="fa-solid fa-ghost fs-1 mb-2"></i>
+                        <p class="mb-0 fw-medium">No one owes you right now.</p>
+                    </div>`;
+            } else {
+                isOwedList.innerHTML = isOwed.slice(0, 4).map(b => {
+                    totalOwed += b.amount;
+                    return `
+                    <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded-3 border-start border-4 border-success hover-lift">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-white rounded-circle d-flex justify-content-center align-items-center me-3 shadow-sm" style="width: 40px; height: 40px;">
+                                <span class="fw-bold text-dark">${b.from_user_name.charAt(0).toUpperCase()}</span>
+                            </div>
+                            <span class="fw-bold text-dark">${b.from_user_name}</span>
+                        </div>
+                        <span class="fw-bold text-success">${formatCurrency(b.amount)}</span>
+                    </div>`;
+                }).join('');
+                if (isOwed.length > 4) isOwedList.innerHTML += `<div class="text-center mt-2"><a href="/balances" class="text-muted small">And ${isOwed.length - 4} more...</a></div>`;
+                // Calculate missing
+                isOwed.slice(4).forEach(b => totalOwed += b.amount);
+            }
+
+            // Update Metrics
+            document.getElementById('metric-owe').textContent = formatCurrency(totalOwe);
+            document.getElementById('metric-owed').textContent = formatCurrency(totalOwed);
+
+            // Fetch Groups
+            const groupRes = await apiFetch('/api/groups/', {}, true);
+            const groups = groupRes.data || [];
+
+            document.getElementById('metric-groups').textContent = groups.length;
+
+            const groupList = document.getElementById('groups-list');
+            if (groups.length === 0) {
+                groupList.innerHTML = '<div class="col-12"><p class="text-muted border p-4 text-center rounded bg-white shadow-sm">You are not in any groups yet. <a href="/groups">Create one now.</a></p></div>';
+            } else {
+                groupList.innerHTML = groups.slice(0, 3).map(g => `
+                    <div class="col-md-4">
+                        <a href="/groups/${g.id}" class="text-decoration-none">
+                            <div class="card h-100 p-4 border-0 shadow-sm hover-lift bg-white">
+                                <div class="d-flex justify-content-between align-items-start mb-3">
+                                    <div class="p-2 bg-primary bg-opacity-10 rounded text-primary">
+                                        <i class="fa-solid fa-users fa-lg"></i>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-muted"></i>
+                                </div>
+                                <h5 class="fw-bold text-dark mb-1">${g.name}</h5>
+                                <p class="text-muted small mb-0 line-clamp-2">${g.description || 'No description provided.'}</p>
+                            </div>
+                        </a>
+                    </div>
+                `).join('');
+            }
+
+        } catch (error) {
+            ui.showToast('Error', 'Failed to load dashboard data.', 'error');
+        }
+    });
+</script>
+{% endblock %}
